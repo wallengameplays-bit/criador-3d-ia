@@ -1,0 +1,18 @@
+{
+  "name": "criador-3d-ia",
+  "version": "1.0.0",
+  "description": "Gerador de modelos 3D low-poly a partir de ate 6 imagens de referencia",
+  "scripts": {
+    "build": "echo ok"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
+{
+  "appId": "com.wallengameplays.criador3dia",
+  "appName": "Criador 3D IA",
+  "webDir": "www"
+}
