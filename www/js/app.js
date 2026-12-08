@@ -52,7 +52,6 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   animate();
 
-  // Comprime para JPEG leve antes do upload
   function prepareImageBlob(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -61,7 +60,7 @@ window.addEventListener('DOMContentLoaded', function () {
         const img = new Image();
         img.onerror = reject;
         img.onload = () => {
-          const maxDim = 1024;
+          const maxDim = 900;
           let w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
@@ -126,14 +125,34 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('key-box').style.display = 'none';
     document.getElementById('status').textContent = 'Chave Tripo3D salva!';
   });
-    async function uploadToTripo(apiKey, blob) {
-    const fd = new FormData();
-    fd.append('file', blob, 'ref.jpg');
+                            // Envia a imagem via multipart nativo ou fetch sem restrição CORS
+  async function uploadToTripo(apiKey, item) {
+    const boundary = '----WallenTripoBoundary' + Date.now();
+    const headerPart =
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="file"; filename="ref.jpg"\r\n` +
+      `Content-Type: image/jpeg\r\n\r\n`;
+    const footerPart = `\r\n--${boundary}--\r\n`;
+
+    const enc = new TextEncoder();
+    const imgBytes = new Uint8Array(await item.blob.arrayBuffer());
+    const hBytes = enc.encode(headerPart);
+    const fBytes = enc.encode(footerPart);
+
+    const bodyBytes = new Uint8Array(hBytes.length + imgBytes.length + fBytes.length);
+    bodyBytes.set(hBytes, 0);
+    bodyBytes.set(imgBytes, hBytes.length);
+    bodyBytes.set(fBytes, hBytes.length + imgBytes.length);
+
     const res = await fetch('https://api.tripo3d.ai/v2/openapi/upload', {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey}` },
-      body: fd
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`
+      },
+      body: bodyBytes
     });
+
     const json = await res.json();
     if (!res.ok || json.code !== 0) {
       throw new Error(json.message || `Falha no upload (${res.status})`);
@@ -147,7 +166,6 @@ window.addEventListener('DOMContentLoaded', function () {
       if (currentModel) scene.remove(currentModel);
       currentModel = gltf.scene;
 
-      // Centraliza e ajusta escala automaticamente na grade
       const box = new THREE.Box3().setFromObject(currentModel);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
@@ -159,7 +177,7 @@ window.addEventListener('DOMContentLoaded', function () {
       scene.add(currentModel);
       document.getElementById('status').textContent = 'Modelo 3D real carregado! Gire com o dedo ou baixe o .GLB.';
     }, undefined, (err) => {
-      document.getElementById('status').textContent = 'Erro ao carregar .GLB: ' + err.message;
+      document.getElementById('status').textContent = 'Erro ao carregar .GLB: ' + (err.message || err);
     });
   }
 
@@ -181,7 +199,7 @@ window.addEventListener('DOMContentLoaded', function () {
       const tokens = [null, null, null, null];
       for (let i = 0; i < 4; i++) {
         if (filesData[i]) {
-          tokens[i] = await uploadToTripo(apiKey, filesData[i].blob);
+          tokens[i] = await uploadToTripo(apiKey, filesData[i]);
         }
       }
 
@@ -214,7 +232,6 @@ window.addEventListener('DOMContentLoaded', function () {
 
       const taskId = taskJson.data.task_id;
 
-      // Consulta o progresso a cada 3 segundos
       for (let attempt = 0; attempt < 40; attempt++) {
         await new Promise((r) => setTimeout(r, 3000));
         const pollRes = await fetch(`https://api.tripo3d.ai/v2/openapi/task/${taskId}`, {
@@ -259,4 +276,4 @@ window.addEventListener('DOMContentLoaded', function () {
     else window.close();
   });
 });
-        
+                                                             
