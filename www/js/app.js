@@ -69,9 +69,12 @@ window.addEventListener('DOMContentLoaded', function () {
           const c = document.createElement('canvas');
           c.width = w;
           c.height = h;
-          c.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dataUrl = c.toDataURL('image/jpeg', 0.85);
-          c.toBlob((blob) => resolve({ blob, dataUrl }), 'image/jpeg', 0.85);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          c.toBlob((blob) => resolve({ blob, dataUrl }), 'image/jpeg', 0.88);
         };
         img.src = ev.target.result;
       };
@@ -125,32 +128,17 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('key-box').style.display = 'none';
     document.getElementById('status').textContent = 'Chave Tripo3D salva!';
   });
-                            // Envia a imagem via multipart nativo ou fetch sem restrição CORS
-  async function uploadToTripo(apiKey, item) {
-    const boundary = '----WallenTripoBoundary' + Date.now();
-    const headerPart =
-      `--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="file"; filename="ref.jpg"\r\n` +
-      `Content-Type: image/jpeg\r\n\r\n`;
-    const footerPart = `\r\n--${boundary}--\r\n`;
-
-    const enc = new TextEncoder();
-    const imgBytes = new Uint8Array(await item.blob.arrayBuffer());
-    const hBytes = enc.encode(headerPart);
-    const fBytes = enc.encode(footerPart);
-
-    const bodyBytes = new Uint8Array(hBytes.length + imgBytes.length + fBytes.length);
-    bodyBytes.set(hBytes, 0);
-    bodyBytes.set(imgBytes, hBytes.length);
-    bodyBytes.set(fBytes, hBytes.length + imgBytes.length);
+           async function uploadToTripo(apiKey, item) {
+    // Usa FormData padrão (o CapacitorHttp v6 trata FormData + Blob JPEG nativamente)
+    const fd = new FormData();
+    fd.append('file', item.blob, 'reference.jpeg');
 
     const res = await fetch('https://api.tripo3d.ai/v2/openapi/upload', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': `multipart/form-data; boundary=${boundary}`
+        'Authorization': `Bearer ${apiKey}`
       },
-      body: bodyBytes
+      body: fd
     });
 
     const json = await res.json();
@@ -207,12 +195,12 @@ window.addEventListener('DOMContentLoaded', function () {
       const payload = activeCount > 1
         ? {
             type: 'multiview_to_model',
-            files: tokens.map((t) => (t ? { type: 'jpg', file_token: t } : {})),
+            files: tokens.map((t) => (t ? { type: 'jpeg', file_token: t } : {})),
             face_limit: 4500
           }
         : {
             type: 'image_to_model',
-            file: { type: 'jpg', file_token: tokens[0] },
+            file: { type: 'jpeg', file_token: tokens[0] },
             face_limit: 4500
           };
 
@@ -276,4 +264,4 @@ window.addEventListener('DOMContentLoaded', function () {
     else window.close();
   });
 });
-                                                             
+                         
