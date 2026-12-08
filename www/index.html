@@ -3,73 +3,98 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Criador 3D IA</title>
+  <title>Estúdio 3D GLB • Wallen Gameplays</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     header { background: #1e293b; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    header h1 { font-size: 14px; color: #22c55e; }
-    .btn { background: #22c55e; color: #052e16; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    header h1 { font-size: 13px; color: #22c55e; }
+    .btn { background: #22c55e; color: #052e16; border: none; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 11px; cursor: pointer; }
     .btn-sec { background: #334155; color: #f8fafc; }
+    .btn-blue { background: #0284c7; color: #fff; }
     .btn-red { background: #dc2626; color: #fff; }
     .main { display: flex; flex: 1; overflow: hidden; }
-    .panel { width: 46%; max-width: 390px; background: #1e293b; padding: 10px; overflow-y: auto; border-right: 1px solid #334155; display: flex; flex-direction: column; gap: 8px; }
+    .panel { width: 47%; max-width: 400px; background: #1e293b; padding: 10px; overflow-y: auto; border-right: 1px solid #334155; display: flex; flex-direction: column; gap: 8px; }
     .viewer { flex: 1; position: relative; background: #020617; }
     #canvas3d { width: 100%; height: 100%; display: block; }
-    .row { display: flex; gap: 6px; align-items: center; }
-    input[type="password"], input[type="text"] { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 12px; }
-    .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .slot { background: #0f172a; border: 1px dashed #475569; border-radius: 8px; aspect-ratio: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; text-align: center; padding: 4px; position: relative; overflow: hidden; cursor: pointer; }
-    .slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .slot span { z-index: 1; background: rgba(15,23,42,0.85); padding: 2px 5px; border-radius: 4px; }
-    #status { font-size: 11px; color: #38bdf8; min-height: 18px; line-height: 1.35; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .label { font-size: 11px; color: #94a3b8; }
+    select, input[type="text"] { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #fff; font-size: 11px; }
+    input[type="color"] { width: 38px; height: 30px; border: none; border-radius: 6px; background: transparent; cursor: pointer; }
+    #stats { font-size: 11px; color: #38bdf8; line-height: 1.4; }
+    textarea { width: 100%; height: 85px; background: #0f172a; color: #4ade80; border: 1px solid #334155; border-radius: 6px; font-size: 10px; padding: 6px; }
     .toolbar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
     @media (max-width: 680px) and (orientation: portrait) {
       .main { flex-direction: column; }
-      .panel { width: 100%; max-width: none; height: 53%; border-right: none; border-bottom: 1px solid #334155; }
-      .viewer { height: 47%; }
+      .panel { width: 100%; max-width: none; height: 55%; border-right: none; border-bottom: 1px solid #334155; }
+      .viewer { height: 45%; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>🛠️ Criador 3D IA • Real Mesh</h1>
-    <div class="row">
-      <button class="btn btn-sec" id="btn-toggle-key">🔑 API Key</button>
-      <button class="btn btn-red" id="btn-exit">Sair</button>
-    </div>
+    <h1>🛠️ Estúdio 3D GLB • Vivendo e Conquistando</h1>
+    <button class="btn btn-red" id="btn-exit">Sair</button>
   </header>
 
   <div class="main">
     <div class="panel">
-      <div id="key-box" style="display:none; flex-direction:column; gap:5px;">
-        <input type="password" id="api-key-input" placeholder="Cole sua Tripo API Key (tsk_...) aqui..." />
-        <button class="btn" id="btn-save-key">Salvar Chave Tripo3D</button>
+      <div class="card">
+        <span class="label">1. Abrir modelo .GLB (Tripo3D ou Blender):</span>
+        <input type="file" id="glb-picker" accept=".glb,.gltf,model/gltf-binary,application/octet-stream" style="display:none" />
+        <div class="row">
+          <button class="btn" id="btn-open-glb" style="flex:1; padding:9px;">📂 Abrir Arquivo .GLB</button>
+          <button class="btn btn-sec" id="btn-toggle-wire">🕸️ Malha</button>
+        </div>
       </div>
 
-      <div class="slots" id="slots-grid"></div>
-      <input type="file" id="file-picker" accept="image/*" style="display:none" />
-
-      <div class="row">
-        <button class="btn" id="btn-generate" style="flex:1; padding:10px;">✨ Gerar Malha 3D Real</button>
-        <button class="btn btn-sec" id="btn-clear">Limpar</button>
+      <div class="card">
+        <span class="label">2. Fatiar Portas, Capô, Porta-Malas e Vidros:</span>
+        <div class="row">
+          <select id="rig-preset">
+            <option value="car">🚗 Veículo (Capô, Porta-Malas, Portas, Vidros)</option>
+            <option value="house">🏠 Casa / Garagem (Porta Principal e Janelas)</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn btn-blue" id="btn-auto-rig" style="flex:1;">✂️ Fatiar e Criar Dobradiças</button>
+          <button class="btn btn-sec" id="btn-glass-mode">🪟 Vidros</button>
+        </div>
       </div>
 
-      <div id="status">Adicione de 1 a 4 fotos (Frente, Esquerda, Traseira, Direita) e toque em Gerar Malha 3D Real.</div>
+      <div class="card">
+        <span class="label">3. Pintura e Nome para o Jogo:</span>
+        <div class="row">
+          <input type="color" id="tint-color" value="#22a745" />
+          <button class="btn btn-sec" id="btn-apply-tint">🎨 Pintar Lataria</button>
+          <button class="btn btn-sec" id="btn-reset-mat">Original</button>
+        </div>
+        <div class="row">
+          <input type="text" id="asset-name" value="chevette_tubarao.glb" />
+        </div>
+      </div>
+
+      <div id="stats">Toque em <b>Abrir Arquivo .GLB</b> para importar um modelo e criar as dobradiças das portas e capô.</div>
+
+      <textarea id="code-output" readonly></textarea>
     </div>
 
     <div class="viewer">
       <canvas id="canvas3d"></canvas>
       <div class="toolbar">
-        <button class="btn btn-sec" id="btn-zoom-in">➕ Zoom</button>
-        <button class="btn btn-sec" id="btn-zoom-out">➖ Zoom</button>
-        <button class="btn" id="btn-export-glb">💾 Salvar .GLB no Celular</button>
+        <button class="btn btn-blue" id="btn-toggle-parts">🚪 Abrir/Fechar Partes</button>
+        <button class="btn btn-sec" id="btn-zoom-in">➕</button>
+        <button class="btn btn-sec" id="btn-zoom-out">➖</button>
+        <button class="btn" id="btn-copy-code">📋 Copiar JS</button>
+        <button class="btn btn-sec" id="btn-export-glb">💾 Salvar .GLB</button>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
