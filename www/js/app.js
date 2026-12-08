@@ -1,20 +1,11 @@
 window.addEventListener('DOMContentLoaded', function () {
-  const SLOT_LABELS = [
-    '1. Frente / 3-4',
-    '2. Traseira / 3-4',
-    '3. Lateral',
-    '4. Painel / Planta',
-    '5. Bancos / Cômodos',
-    '6. Detalhe Extra'
-  ];
-
-  const images = new Array(6).fill(null);
+  let slotCount = 6;
+  const images = new Array(8).fill(null);
   let activeSlot = 0;
   let currentSpec = null;
   let currentModel = null;
   let partsOpen = false;
 
-  // Cena 3D
   const canvas = document.getElementById('canvas3d');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0f172a);
@@ -38,7 +29,6 @@ window.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', resizeViewer);
   resizeViewer();
 
-  // Girar modelo com o dedo
   let dragging = false, lastX = 0, rotY = 0.6;
   canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
   window.addEventListener('pointerup', () => { dragging = false; });
@@ -69,37 +59,82 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   animate();
 
-  // Montar os 6 slots de imagem
+  // Comprime a imagem no celular antes de enviar para não estourar memória
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = function () {
+          const maxDim = 768;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = c.toDataURL('image/jpeg', 0.72);
+          resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   const grid = document.getElementById('slots-grid');
   const picker = document.getElementById('file-picker');
 
-  SLOT_LABELS.forEach((label, idx) => {
-    const div = document.createElement('div');
-    div.className = 'slot';
-    div.innerHTML = `<span>${label}</span>`;
-    div.addEventListener('click', () => {
-      activeSlot = idx;
-      picker.click();
-    });
-    grid.appendChild(div);
+  function renderSlots() {
+    grid.innerHTML = '';
+    for (let i = 0; i < slotCount; i++) {
+      const div = document.createElement('div');
+      div.className = 'slot';
+      const item = images[i];
+      div.innerHTML = item
+        ? `<img src="${item.dataUrl}" /><span>Ref #${i + 1}</span>`
+        : `<span>+ Ref #${i + 1}<br>(Qualquer ângulo)</span>`;
+      div.addEventListener('click', () => {
+        activeSlot = i;
+        picker.click();
+      });
+      grid.appendChild(div);
+    }
+  }
+  renderSlots();
+
+  document.getElementById('btn-add-slot').addEventListener('click', () => {
+    if (slotCount < 8) {
+      slotCount++;
+      renderSlots();
+    }
   });
 
-  picker.addEventListener('change', function () {
+  document.getElementById('btn-clear-slots').addEventListener('click', () => {
+    for (let i = 0; i < 8; i++) images[i] = null;
+    renderSlots();
+    document.getElementById('status').textContent = 'Fotos limpas.';
+  });
+
+  picker.addEventListener('change', async function () {
     const file = this.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function (ev) {
-      const dataUrl = ev.target.result;
-      const base64 = dataUrl.split(',')[1];
-      images[activeSlot] = { mimeType: file.type || 'image/jpeg', data: base64, label: SLOT_LABELS[activeSlot] };
-      const slotEl = grid.children[activeSlot];
-      slotEl.innerHTML = `<img src="${dataUrl}" /><span>${SLOT_LABELS[activeSlot]}</span>`;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImage(file);
+      images[activeSlot] = compressed;
+      renderSlots();
+    } catch (e) {
+      document.getElementById('status').textContent = 'Erro ao carregar foto: ' + e.message;
+    }
     this.value = '';
   });
 
-  // Gerenciar API Key
   const savedKey = localStorage.getItem('WALLEN_GEMINI_KEY') || '';
   document.getElementById('api-key-input').value = savedKey;
   document.getElementById('btn-toggle-key').addEventListener('click', () => {
@@ -112,17 +147,15 @@ window.addEventListener('DOMContentLoaded', function () {
     document.getElementById('status').textContent = 'Chave salva com sucesso!';
   });
 
-  // Demo rápida sem precisar de internet
   document.getElementById('btn-demo').addEventListener('click', () => {
     const type = document.getElementById('model-type').value;
     const demo = type === 'house'
       ? { type: 'house', name: 'CasaFazenda', width: 7.4, depth: 5.8, height: 3.0, rooms: 4, primaryColor: '#fef3c7', secondaryColor: '#78350f' }
       : { type: 'car', name: 'SedaClassico', length: 3.95, width: 1.68, cabinHeight: 0.88, headlights: 4, primaryColor: '#166534', secondaryColor: '#c27849' };
     renderSpec(demo);
-    document.getElementById('status').textContent = 'Modelo Demo carregado! Gire com o dedo ou toque em Abrir/Fechar Partes.';
+    document.getElementById('status').textContent = 'Demo carregada! Gire com o dedo ou toque em Abrir/Fechar Partes.';
   });
 
-  // Chamada Multimodal para até 6 imagens
   document.getElementById('btn-generate').addEventListener('click', async () => {
     const apiKey = (localStorage.getItem('WALLEN_GEMINI_KEY') || '').trim();
     if (!apiKey) {
@@ -133,42 +166,52 @@ window.addEventListener('DOMContentLoaded', function () {
 
     const loaded = images.filter(Boolean);
     if (loaded.length === 0) {
-      document.getElementById('status').textContent = 'Selecione pelo menos 1 imagem de referência nos quadrados acima.';
+      document.getElementById('status').textContent = 'Toque em pelo menos 1 quadrado para escolher uma foto.';
       return;
     }
 
     const modelType = document.getElementById('model-type').value;
     const notes = document.getElementById('extra-notes').value;
-    document.getElementById('status').textContent = `Analisando ${loaded.length} imagem(ns) com IA...`;
+    document.getElementById('status').textContent = `Analisando ${loaded.length} foto(s) otimizada(s)...`;
 
-    const prompt = `Analise estas ${loaded.length} imagens de referência (${loaded.map(i => i.label).join(', ')}). Tipo: ${modelType}. Notas: ${notes}. ` +
-      `Retorne APENAS um JSON válido (sem markdown) com as medidas e cores extraídas das fotos: ` +
-      `{"type":"${modelType}","name":"ModeloCustom","primaryColor":"#166534","secondaryColor":"#c27849","length":3.9,"width":1.68,"depth":5.6,"height":3.0,"cabinHeight":0.86,"headlights":4,"rooms":3,"parts":[{"w":1,"h":1,"d":1,"x":0,"y":0.5,"z":0,"role":"primary"}]}`;
+    const prompt = `Analise estas ${loaded.length} imagens de referencia (podem mostrar frente, traseira, lateral, motor, porta-malas, painel, bancos ou planta). Tipo: ${modelType}. Notas: ${notes}. ` +
+      `Extraia cores principais (primaryColor = carroceria/parede, secondaryColor = bancos/piso), proporcoes e quantidade de farois ou comodos. ` +
+      `Retorne SOMENTE JSON valido neste formato exato: {"type":"${modelType}","name":"Modelo3D","primaryColor":"#166534","secondaryColor":"#c27849","length":3.9,"width":1.68,"depth":5.6,"height":3.0,"cabinHeight":0.86,"headlights":2,"rooms":3,"parts":[{"w":1,"h":1,"d":1,"x":0,"y":0.5,"z":0,"role":"primary"}]}`;
 
     const parts = [{ text: prompt }];
-    loaded.forEach((img) => {
-      parts.push({ text: `Referência ${img.label}:` });
-      parts.push({ inline_data: { mime_type: img.mimeType, data: img.data } });
+    loaded.forEach((img, idx) => {
+      parts.push({ text: `Imagem ${idx + 1}:` });
+      parts.push({ inline_data: { mime_type: img.mimeType, data: img.base64 } });
     });
 
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }] })
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
       });
-      const data = await res.json();
+
+      const rawResponse = await res.text();
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${rawResponse.slice(0, 140)}`);
+      }
+
+      const data = JSON.parse(rawResponse);
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!rawText) throw new Error('Resposta vazia da IA.');
+
       const cleanJson = rawText.replace(/```json|```/g, '').trim();
       const spec = JSON.parse(cleanJson);
       renderSpec(spec);
-      document.getElementById('status').textContent = 'Modelo 3D gerado a partir das suas imagens!';
+      document.getElementById('status').textContent = 'Sucesso! Modelo 3D gerado a partir das suas fotos.';
     } catch (err) {
-      document.getElementById('status').textContent = 'Erro ao gerar: ' + err.message;
+      document.getElementById('status').textContent = 'Erro: ' + err.message;
     }
   });
 
-  // Botões da barra 3D
   document.getElementById('btn-toggle-parts').addEventListener('click', () => { partsOpen = !partsOpen; });
   document.getElementById('btn-copy-code').addEventListener('click', () => {
     const out = document.getElementById('code-output');
@@ -193,4 +236,3 @@ window.addEventListener('DOMContentLoaded', function () {
     else window.close();
   });
 });
-      
