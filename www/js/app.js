@@ -59,7 +59,6 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   animate();
 
-  // Comprime a imagem no celular antes de enviar para não estourar memória
   function compressImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -108,8 +107,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
   renderSlots();
-
-  document.getElementById('btn-add-slot').addEventListener('click', () => {
+            document.getElementById('btn-add-slot').addEventListener('click', () => {
     if (slotCount < 8) {
       slotCount++;
       renderSlots();
@@ -172,7 +170,6 @@ window.addEventListener('DOMContentLoaded', function () {
 
     const modelType = document.getElementById('model-type').value;
     const notes = document.getElementById('extra-notes').value;
-    document.getElementById('status').textContent = `Analisando ${loaded.length} foto(s) otimizada(s)...`;
 
     const prompt = `Analise estas ${loaded.length} imagens de referencia (podem mostrar frente, traseira, lateral, motor, porta-malas, painel, bancos ou planta). Tipo: ${modelType}. Notas: ${notes}. ` +
       `Extraia cores principais (primaryColor = carroceria/parede, secondaryColor = bancos/piso), proporcoes e quantidade de farois ou comodos. ` +
@@ -184,31 +181,46 @@ window.addEventListener('DOMContentLoaded', function () {
       parts.push({ inline_data: { mime_type: img.mimeType, data: img.base64 } });
     });
 
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: 'application/json' }
-        })
-      });
+    const modelsToTry = ['gemini-3-flash-preview', 'gemini-flash-latest'];
+    let lastError = '';
 
-      const rawResponse = await res.text();
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${rawResponse.slice(0, 140)}`);
+    for (const modelName of modelsToTry) {
+      try {
+        document.getElementById('status').textContent = `Analisando ${loaded.length} foto(s) com ${modelName}...`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+
+        const rawResponse = await res.text();
+        if (!res.ok) {
+          lastError = `HTTP ${res.status}: ${rawResponse.slice(0, 140)}`;
+          if (res.status === 404) continue;
+          throw new Error(lastError);
+        }
+
+        const data = JSON.parse(rawResponse);
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!rawText) throw new Error('Resposta vazia da IA.');
+
+        const cleanJson = rawText.replace(/```json|```/g, '').trim();
+        const spec = JSON.parse(cleanJson);
+        renderSpec(spec);
+        document.getElementById('status').textContent = 'Sucesso! Modelo 3D gerado a partir das suas fotos.';
+        lastError = '';
+        break;
+      } catch (err) {
+        lastError = err.message;
+        if (!String(err.message).includes('404')) break;
       }
+    }
 
-      const data = JSON.parse(rawResponse);
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!rawText) throw new Error('Resposta vazia da IA.');
-
-      const cleanJson = rawText.replace(/```json|```/g, '').trim();
-      const spec = JSON.parse(cleanJson);
-      renderSpec(spec);
-      document.getElementById('status').textContent = 'Sucesso! Modelo 3D gerado a partir das suas fotos.';
-    } catch (err) {
-      document.getElementById('status').textContent = 'Erro: ' + err.message;
+    if (lastError) {
+      document.getElementById('status').textContent = 'Erro: ' + lastError;
     }
   });
 
@@ -236,3 +248,4 @@ window.addEventListener('DOMContentLoaded', function () {
     else window.close();
   });
 });
+              
