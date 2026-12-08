@@ -1,24 +1,30 @@
 window.addEventListener('DOMContentLoaded', function () {
-  let slotCount = 6;
-  const images = new Array(8).fill(null);
+  const VIEW_LABELS = [
+    '1. Frente (Obrigatória)',
+    '2. Esquerda (Opcional)',
+    '3. Traseira (Opcional)',
+    '4. Direita (Opcional)'
+  ];
+
+  const filesData = [null, null, null, null];
   let activeSlot = 0;
-  let currentSpec = null;
   let currentModel = null;
-  let partsOpen = false;
+  let lastGlbUrl = '';
 
   const canvas = document.getElementById('canvas3d');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0f172a);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.set(4.5, 2.8, 4.8);
-  camera.lookAt(0, 0.8, 0);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
+  camera.position.set(2.4, 1.4, 2.6);
+  camera.lookAt(0, 0.3, 0);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-  dirLight.position.set(6, 10, 6);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 1.3));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+  dirLight.position.set(4, 8, 5);
   scene.add(dirLight);
-  scene.add(new THREE.GridHelper(12, 12, 0x334155, 0x1e293b));
+  scene.add(new THREE.GridHelper(6, 12, 0x334155, 0x1e293b));
 
   function resizeViewer() {
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -29,47 +35,34 @@ window.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', resizeViewer);
   resizeViewer();
 
-  let dragging = false, lastX = 0, rotY = 0.6;
+  let dragging = false, lastX = 0, rotY = 0.5, camDist = 2.8;
   canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
   window.addEventListener('pointerup', () => { dragging = false; });
   window.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    rotY += (e.clientX - lastX) * 0.012;
+    rotY += (e.clientX - lastX) * 0.014;
     lastX = e.clientX;
   });
 
-  function renderSpec(spec) {
-    currentSpec = spec;
-    if (currentModel) scene.remove(currentModel);
-    currentModel = window.MeshBuilder.buildFromSpec(spec);
-    scene.add(currentModel);
-    document.getElementById('code-output').value = window.MeshBuilder.toThreeJSCode(spec);
-  }
-
   function animate() {
     requestAnimationFrame(animate);
-    if (currentModel) {
-      currentModel.rotation.y = rotY;
-      (currentModel.userData.animParts || []).forEach((p) => {
-        const target = partsOpen ? p.openAngle : 0;
-        p.pivot.rotation[p.axis] += (target - p.pivot.rotation[p.axis]) * 0.12;
-      });
-    }
+    camera.position.set(Math.sin(rotY) * camDist, camDist * 0.48, Math.cos(rotY) * camDist);
+    camera.lookAt(0, 0.35, 0);
     renderer.render(scene, camera);
   }
   animate();
 
-  function compressImage(file) {
+  // Comprime para JPEG leve antes do upload
+  function prepareImageBlob(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = reject;
-      reader.onload = function (ev) {
+      reader.onload = (ev) => {
         const img = new Image();
         img.onerror = reject;
-        img.onload = function () {
-          const maxDim = 768;
-          let w = img.width;
-          let h = img.height;
+        img.onload = () => {
+          const maxDim = 1024;
+          let w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
             else { w = Math.round((w * maxDim) / h); h = maxDim; }
@@ -78,8 +71,8 @@ window.addEventListener('DOMContentLoaded', function () {
           c.width = w;
           c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dataUrl = c.toDataURL('image/jpeg', 0.72);
-          resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+          const dataUrl = c.toDataURL('image/jpeg', 0.85);
+          c.toBlob((blob) => resolve({ blob, dataUrl }), 'image/jpeg', 0.85);
         };
         img.src = ev.target.result;
       };
@@ -92,155 +85,173 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function renderSlots() {
     grid.innerHTML = '';
-    for (let i = 0; i < slotCount; i++) {
+    VIEW_LABELS.forEach((label, idx) => {
       const div = document.createElement('div');
       div.className = 'slot';
-      const item = images[i];
+      const item = filesData[idx];
       div.innerHTML = item
-        ? `<img src="${item.dataUrl}" /><span>Ref #${i + 1}</span>`
-        : `<span>+ Ref #${i + 1}<br>(Qualquer ângulo)</span>`;
+        ? `<img src="${item.dataUrl}" /><span>${label}</span>`
+        : `<span>${label}</span>`;
       div.addEventListener('click', () => {
-        activeSlot = i;
+        activeSlot = idx;
         picker.click();
       });
       grid.appendChild(div);
-    }
+    });
   }
   renderSlots();
-            document.getElementById('btn-add-slot').addEventListener('click', () => {
-    if (slotCount < 8) {
-      slotCount++;
-      renderSlots();
-    }
-  });
-
-  document.getElementById('btn-clear-slots').addEventListener('click', () => {
-    for (let i = 0; i < 8; i++) images[i] = null;
-    renderSlots();
-    document.getElementById('status').textContent = 'Fotos limpas.';
-  });
 
   picker.addEventListener('change', async function () {
     const file = this.files[0];
     if (!file) return;
-    try {
-      const compressed = await compressImage(file);
-      images[activeSlot] = compressed;
-      renderSlots();
-    } catch (e) {
-      document.getElementById('status').textContent = 'Erro ao carregar foto: ' + e.message;
-    }
+    filesData[activeSlot] = await prepareImageBlob(file);
+    renderSlots();
     this.value = '';
   });
 
-  const savedKey = localStorage.getItem('WALLEN_GEMINI_KEY') || '';
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    for (let i = 0; i < 4; i++) filesData[i] = null;
+    renderSlots();
+    document.getElementById('status').textContent = 'Fotos limpas.';
+  });
+
+  const savedKey = localStorage.getItem('WALLEN_TRIPO_KEY') || '';
   document.getElementById('api-key-input').value = savedKey;
   document.getElementById('btn-toggle-key').addEventListener('click', () => {
     const box = document.getElementById('key-box');
     box.style.display = box.style.display === 'none' ? 'flex' : 'none';
   });
   document.getElementById('btn-save-key').addEventListener('click', () => {
-    localStorage.setItem('WALLEN_GEMINI_KEY', document.getElementById('api-key-input').value.trim());
+    localStorage.setItem('WALLEN_TRIPO_KEY', document.getElementById('api-key-input').value.trim());
     document.getElementById('key-box').style.display = 'none';
-    document.getElementById('status').textContent = 'Chave salva com sucesso!';
+    document.getElementById('status').textContent = 'Chave Tripo3D salva!';
   });
+    async function uploadToTripo(apiKey, blob) {
+    const fd = new FormData();
+    fd.append('file', blob, 'ref.jpg');
+    const res = await fetch('https://api.tripo3d.ai/v2/openapi/upload', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}` },
+      body: fd
+    });
+    const json = await res.json();
+    if (!res.ok || json.code !== 0) {
+      throw new Error(json.message || `Falha no upload (${res.status})`);
+    }
+    return json.data.image_token;
+  }
 
-  document.getElementById('btn-demo').addEventListener('click', () => {
-    const type = document.getElementById('model-type').value;
-    const demo = type === 'house'
-      ? { type: 'house', name: 'CasaFazenda', width: 7.4, depth: 5.8, height: 3.0, rooms: 4, primaryColor: '#fef3c7', secondaryColor: '#78350f' }
-      : { type: 'car', name: 'SedaClassico', length: 3.95, width: 1.68, cabinHeight: 0.88, headlights: 4, primaryColor: '#166534', secondaryColor: '#c27849' };
-    renderSpec(demo);
-    document.getElementById('status').textContent = 'Demo carregada! Gire com o dedo ou toque em Abrir/Fechar Partes.';
-  });
+  function loadGlbInViewer(url) {
+    const loader = new THREE.GLTFLoader();
+    loader.load(url, (gltf) => {
+      if (currentModel) scene.remove(currentModel);
+      currentModel = gltf.scene;
+
+      // Centraliza e ajusta escala automaticamente na grade
+      const box = new THREE.Box3().setFromObject(currentModel);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxAxis = Math.max(size.x, size.y, size.z) || 1;
+      const scale = 1.8 / maxAxis;
+      currentModel.scale.setScalar(scale);
+      currentModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+      scene.add(currentModel);
+      document.getElementById('status').textContent = 'Modelo 3D real carregado! Gire com o dedo ou baixe o .GLB.';
+    }, undefined, (err) => {
+      document.getElementById('status').textContent = 'Erro ao carregar .GLB: ' + err.message;
+    });
+  }
 
   document.getElementById('btn-generate').addEventListener('click', async () => {
-    const apiKey = (localStorage.getItem('WALLEN_GEMINI_KEY') || '').trim();
+    const apiKey = (localStorage.getItem('WALLEN_TRIPO_KEY') || '').trim();
     if (!apiKey) {
       document.getElementById('key-box').style.display = 'flex';
-      document.getElementById('status').textContent = 'Cole sua GEMINI_API_KEY acima primeiro.';
+      document.getElementById('status').textContent = 'Cole sua Tripo API Key (tsk_...) acima primeiro.';
       return;
     }
 
-    const loaded = images.filter(Boolean);
-    if (loaded.length === 0) {
-      document.getElementById('status').textContent = 'Toque em pelo menos 1 quadrado para escolher uma foto.';
+    if (!filesData[0]) {
+      document.getElementById('status').textContent = 'Envie pelo menos a foto 1 (Frente).';
       return;
     }
 
-    const modelType = document.getElementById('model-type').value;
-    const notes = document.getElementById('extra-notes').value;
-
-    const prompt = `Analise estas ${loaded.length} imagens de referencia (podem mostrar frente, traseira, lateral, motor, porta-malas, painel, bancos ou planta). Tipo: ${modelType}. Notas: ${notes}. ` +
-      `Extraia cores principais (primaryColor = carroceria/parede, secondaryColor = bancos/piso), proporcoes e quantidade de farois ou comodos. ` +
-      `Retorne SOMENTE JSON valido neste formato exato: {"type":"${modelType}","name":"Modelo3D","primaryColor":"#166534","secondaryColor":"#c27849","length":3.9,"width":1.68,"depth":5.6,"height":3.0,"cabinHeight":0.86,"headlights":2,"rooms":3,"parts":[{"w":1,"h":1,"d":1,"x":0,"y":0.5,"z":0,"role":"primary"}]}`;
-
-    const parts = [{ text: prompt }];
-    loaded.forEach((img, idx) => {
-      parts.push({ text: `Imagem ${idx + 1}:` });
-      parts.push({ inline_data: { mime_type: img.mimeType, data: img.base64 } });
-    });
-
-    const modelsToTry = ['gemini-3-flash-preview', 'gemini-flash-latest'];
-    let lastError = '';
-
-    for (const modelName of modelsToTry) {
-      try {
-        document.getElementById('status').textContent = `Analisando ${loaded.length} foto(s) com ${modelName}...`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        });
-
-        const rawResponse = await res.text();
-        if (!res.ok) {
-          lastError = `HTTP ${res.status}: ${rawResponse.slice(0, 140)}`;
-          if (res.status === 404) continue;
-          throw new Error(lastError);
+    try {
+      document.getElementById('status').textContent = 'Enviando imagens para o servidor 3D...';
+      const tokens = [null, null, null, null];
+      for (let i = 0; i < 4; i++) {
+        if (filesData[i]) {
+          tokens[i] = await uploadToTripo(apiKey, filesData[i].blob);
         }
-
-        const data = JSON.parse(rawResponse);
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!rawText) throw new Error('Resposta vazia da IA.');
-
-        const cleanJson = rawText.replace(/```json|```/g, '').trim();
-        const spec = JSON.parse(cleanJson);
-        renderSpec(spec);
-        document.getElementById('status').textContent = 'Sucesso! Modelo 3D gerado a partir das suas fotos.';
-        lastError = '';
-        break;
-      } catch (err) {
-        lastError = err.message;
-        if (!String(err.message).includes('404')) break;
       }
-    }
 
-    if (lastError) {
-      document.getElementById('status').textContent = 'Erro: ' + lastError;
+      const activeCount = tokens.filter(Boolean).length;
+      const payload = activeCount > 1
+        ? {
+            type: 'multiview_to_model',
+            files: tokens.map((t) => (t ? { type: 'jpg', file_token: t } : {})),
+            face_limit: 4500
+          }
+        : {
+            type: 'image_to_model',
+            file: { type: 'jpg', file_token: tokens[0] },
+            face_limit: 4500
+          };
+
+      document.getElementById('status').textContent = 'Reconstruindo malha 3D (~30s)...';
+      const taskRes = await fetch('https://api.tripo3d.ai/v2/openapi/task', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      const taskJson = await taskRes.json();
+      if (!taskRes.ok || taskJson.code !== 0) {
+        throw new Error(taskJson.message || `Erro ao iniciar tarefa (${taskRes.status})`);
+      }
+
+      const taskId = taskJson.data.task_id;
+
+      // Consulta o progresso a cada 3 segundos
+      for (let attempt = 0; attempt < 40; attempt++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const pollRes = await fetch(`https://api.tripo3d.ai/v2/openapi/task/${taskId}`, {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        const pollJson = await pollRes.json();
+        const task = pollJson.data || {};
+        document.getElementById('status').textContent = `Gerando malha 3D: ${task.progress || 0}% (${task.status || 'running'})...`;
+
+        if (task.status === 'success') {
+          const modelUrl = task.output?.pbr_model || task.output?.model;
+          if (!modelUrl) throw new Error('URL do modelo .GLB não retornada.');
+          lastGlbUrl = modelUrl;
+          loadGlbInViewer(modelUrl);
+          return;
+        }
+        if (task.status === 'failed' || task.status === 'cancelled') {
+          throw new Error('A geração falhou no servidor.');
+        }
+      }
+      throw new Error('Tempo limite excedido.');
+    } catch (err) {
+      document.getElementById('status').textContent = 'Erro: ' + err.message;
     }
   });
 
-  document.getElementById('btn-toggle-parts').addEventListener('click', () => { partsOpen = !partsOpen; });
-  document.getElementById('btn-copy-code').addEventListener('click', () => {
-    const out = document.getElementById('code-output');
-    out.select();
-    navigator.clipboard?.writeText(out.value);
-    document.getElementById('status').textContent = 'Código Three.js copiado!';
-  });
+  document.getElementById('btn-zoom-in').addEventListener('click', () => { camDist = Math.max(1.0, camDist - 0.4); });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => { camDist = Math.min(7.0, camDist + 0.4); });
   document.getElementById('btn-export-glb').addEventListener('click', () => {
-    if (!currentModel || !THREE.GLTFExporter) return;
-    const exporter = new THREE.GLTFExporter();
-    exporter.parse(currentModel, function (glb) {
-      const blob = new Blob([glb], { type: 'model/gltf-binary' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = (currentSpec?.name || 'modelo3d') + '.glb';
-      a.click();
-    }, { binary: true });
+    if (!lastGlbUrl) {
+      document.getElementById('status').textContent = 'Gere um modelo primeiro antes de salvar.';
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = lastGlbUrl;
+    a.download = 'modelo_vivendo_e_conquistando.glb';
+    a.click();
   });
 
   document.getElementById('btn-exit').addEventListener('click', () => {
@@ -248,4 +259,4 @@ window.addEventListener('DOMContentLoaded', function () {
     else window.close();
   });
 });
-              
+        
