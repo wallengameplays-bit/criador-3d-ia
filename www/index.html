@@ -17,24 +17,23 @@
     .viewer { flex: 1; position: relative; background: #020617; }
     #canvas3d { width: 100%; height: 100%; display: block; }
     .row { display: flex; gap: 6px; align-items: center; }
-    select, input[type="password"], input[type="text"] { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 12px; }
-    .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .slot { background: #0f172a; border: 1px dashed #475569; border-radius: 8px; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; text-align: center; padding: 4px; position: relative; overflow: hidden; cursor: pointer; }
+    input[type="password"], input[type="text"] { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 12px; }
+    .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .slot { background: #0f172a; border: 1px dashed #475569; border-radius: 8px; aspect-ratio: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; text-align: center; padding: 4px; position: relative; overflow: hidden; cursor: pointer; }
     .slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .slot span { z-index: 1; background: rgba(15,23,42,0.82); padding: 2px 5px; border-radius: 4px; }
-    #status { font-size: 11px; color: #38bdf8; min-height: 16px; line-height: 1.3; }
+    .slot span { z-index: 1; background: rgba(15,23,42,0.85); padding: 2px 5px; border-radius: 4px; }
+    #status { font-size: 11px; color: #38bdf8; min-height: 18px; line-height: 1.35; }
     .toolbar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-    textarea { width: 100%; height: 75px; background: #0f172a; color: #4ade80; border: 1px solid #334155; border-radius: 6px; font-size: 10px; padding: 6px; }
     @media (max-width: 680px) and (orientation: portrait) {
       .main { flex-direction: column; }
-      .panel { width: 100%; max-width: none; height: 55%; border-right: none; border-bottom: 1px solid #334155; }
-      .viewer { height: 45%; }
+      .panel { width: 100%; max-width: none; height: 53%; border-right: none; border-bottom: 1px solid #334155; }
+      .viewer { height: 47%; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>🛠️ Criador 3D IA • Wallen Gameplays</h1>
+    <h1>🛠️ Criador 3D IA • Real Mesh</h1>
     <div class="row">
       <button class="btn btn-sec" id="btn-toggle-key">🔑 API Key</button>
       <button class="btn btn-red" id="btn-exit">Sair</button>
@@ -44,48 +43,33 @@
   <div class="main">
     <div class="panel">
       <div id="key-box" style="display:none; flex-direction:column; gap:5px;">
-        <input type="password" id="api-key-input" placeholder="Cole sua GEMINI_API_KEY aqui..." />
-        <button class="btn" id="btn-save-key">Salvar Chave no Celular</button>
+        <input type="password" id="api-key-input" placeholder="Cole sua Tripo API Key (tsk_...) aqui..." />
+        <button class="btn" id="btn-save-key">Salvar Chave Tripo3D</button>
       </div>
-
-      <div class="row">
-        <select id="model-type">
-          <option value="car">🚗 Carro / Veículo (Qualquer ângulo, motor, painel, bancos)</option>
-          <option value="house">🏠 Casa / Garagem (Frente, trás, planta ou cômodos)</option>
-          <option value="prop">📦 Peça / Objeto de Cenário</option>
-        </select>
-      </div>
-
-      <input type="text" id="extra-notes" placeholder="Ex: Chevette verde, bancos caramelo, porta-malas com estepe..." />
 
       <div class="slots" id="slots-grid"></div>
       <input type="file" id="file-picker" accept="image/*" style="display:none" />
 
       <div class="row">
-        <button class="btn btn-sec" id="btn-add-slot">+ Foto (até 8)</button>
-        <button class="btn btn-sec" id="btn-clear-slots">Limpar</button>
-        <button class="btn btn-sec" id="btn-demo">Demo</button>
+        <button class="btn" id="btn-generate" style="flex:1; padding:10px;">✨ Gerar Malha 3D Real</button>
+        <button class="btn btn-sec" id="btn-clear">Limpar</button>
       </div>
 
-      <button class="btn" id="btn-generate" style="width:100%; padding:10px;">✨ Gerar Modelo 3D</button>
-
-      <div id="status">Toque nos quadrados para enviar qualquer foto de referência (frente, trás, motor, painel, bancos ou planta).</div>
-      <textarea id="code-output" readonly placeholder="O código Three.js gerado aparecerá aqui..."></textarea>
+      <div id="status">Adicione de 1 a 4 fotos (Frente, Esquerda, Traseira, Direita) e toque em Gerar Malha 3D Real.</div>
     </div>
 
     <div class="viewer">
       <canvas id="canvas3d"></canvas>
       <div class="toolbar">
-        <button class="btn btn-sec" id="btn-toggle-parts">🚪 Abrir/Fechar Partes</button>
-        <button class="btn" id="btn-copy-code">📋 Copiar Código JS</button>
-        <button class="btn btn-sec" id="btn-export-glb">💾 Baixar .GLB</button>
+        <button class="btn btn-sec" id="btn-zoom-in">➕ Zoom</button>
+        <button class="btn btn-sec" id="btn-zoom-out">➖ Zoom</button>
+        <button class="btn" id="btn-export-glb">💾 Salvar .GLB no Celular</button>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
-  <script src="js/mesh-builder.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
